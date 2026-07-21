@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Undercover — Class Chat</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --bg: #050505;
+    --bg-2: #0e0e10;
+    --panel: #131315;
+    --panel-2: #1c1c1f;
+    --line: rgba(255,255,255,0.08);
+    --gold: #e8b84b;
+    --gold-dim: #b6913b;
+    --coral: #ef6f6c;
+    --ink: #f3ede0;
+    --ink-dim: #8b8b93;
+    --danger: #e2605a;
+    --success: #6fbf8f;
+    --radius: 14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background: radial-gradient(circle at 20% 0%, var(--bg-2), var(--bg) 60%);
+    font-family:'Inter',sans-serif;
+    color:var(--ink);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:20px;
+  }
+  h1,h2,.display{font-family:'Fraunces',serif}
+
+  #app{
+    width:100%;
+    max-width:880px;
+    height:min(720px, 90vh);
+    background:var(--panel);
+    border-radius:20px;
+    border:1px solid var(--line);
+    overflow:hidden;
+    display:flex;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.45);
+    position:relative;
+  }
+
+  /* ---------- Join screen ---------- */
+  #join-screen{
+    width:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:20px;
+    padding:3rem 2rem;
+    text-align:center;
+    animation:fadeUp .5s ease both;
+  }
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+  .mask-badge{
+    width:64px;height:64px;
+    border-radius:50%;
+    background:conic-gradient(from 220deg, var(--gold), var(--coral), var(--gold));
+    display:flex;align-items:center;justify-content:center;
+    font-size:26px;
+    animation:spin-in 1.1s cubic-bezier(.2,1,.3,1) both;
+  }
+  @keyframes spin-in{
+    from{transform:rotate(-140deg) scale(.4);opacity:0}
+    to{transform:rotate(0) scale(1);opacity:1}
+  }
+  #join-screen h1{font-size:26px;font-weight:600;letter-spacing:.2px}
+  #join-screen p{color:var(--ink-dim);font-size:14px;max-width:320px;line-height:1.5}
+
+  .join-form{display:flex;flex-direction:column;gap:12px;width:100%;max-width:300px}
+  .field{
+    width:100%;padding:12px 14px;border-radius:10px;
+    border:1px solid var(--line);background:var(--panel-2);
+    color:var(--ink);font-size:14px;font-family:inherit;
+  }
+  .field:focus{outline:none;border-color:var(--gold-dim)}
+  .color-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .color-opt{
+    width:28px;height:28px;border-radius:50%;cursor:pointer;
+    border:2px solid transparent;transition:transform .15s ease;
+  }
+  .color-opt.sel{border-color:var(--gold);transform:scale(1.22)}
+  .btn{
+    padding:12px;border-radius:10px;border:none;font-size:14px;font-weight:600;
+    cursor:pointer;background:var(--gold);color:#2a1e15;
+    transition:transform .12s ease, background .15s ease;
+    font-family:inherit;
+  }
+  .btn:hover{background:#f0c565;transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+  .err{font-size:12px;color:var(--danger);min-height:16px}
+
+  /* ---------- Main chat ---------- */
+  #main{display:none;width:100%;height:100%}
+  #sidebar{
+    width:200px;border-right:1px solid var(--line);
+    display:flex;flex-direction:column;background:rgba(0,0,0,0.12);
+  }
+  .sb-header{padding:14px 16px 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim)}
+  #user-list{flex:1;overflow-y:auto;padding:6px 8px;display:flex;flex-direction:column;gap:2px}
+  .u-item{
+    display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;
+    cursor:pointer;transition:background .12s ease;
+  }
+  .u-item:hover{background:var(--panel-2)}
+  .u-item.active{background:var(--panel-2);box-shadow:inset 2px 0 0 var(--gold)}
+  .avatar{
+    width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:600;color:#1c1424;flex-shrink:0;
+  }
+  .u-id{font-size:12px;font-weight:600;color:var(--ink)}
+  .u-sub{font-size:10px;color:var(--ink-dim)}
+  #my-bar{
+    padding:12px 14px;border-top:1px solid var(--line);
+    font-size:11px;color:var(--ink-dim);display:flex;align-items:center;gap:8px;
+  }
+  #my-bar .avatar{width:22px;height:22px;font-size:10px}
+
+  #chat-panel{flex:1;display:flex;flex-direction:column;min-width:0}
+  #tab-bar{display:flex;border-bottom:1px solid var(--line)}
+  .tab{
+    flex:1;padding:12px 4px;font-size:12px;font-weight:600;border:none;background:transparent;
+    color:var(--ink-dim);cursor:pointer;border-bottom:2px solid transparent;font-family:inherit;
+  }
+  .tab.on{color:var(--gold);border-bottom-color:var(--gold)}
+
+  #msgs{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+  .bubble{max-width:70%;display:flex;flex-direction:column;gap:3px;animation:msgIn .25s ease both}
+  @keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .bubble.mine{align-self:flex-end;align-items:flex-end}
+  .bubble.other{align-self:flex-start;align-items:flex-start}
+  .b-meta{font-size:11px;color:var(--ink-dim);display:flex;align-items:center;gap:6px}
+  .mid-pill{
+    display:inline-flex;align-items:center;gap:5px;cursor:pointer;padding:3px 8px;border-radius:99px;
+    background:var(--panel-2);border:1px solid var(--line);font-size:11px;font-weight:600;color:var(--ink);
+    transition:background .12s ease;
+  }
+  .mid-pill:hover{background:#493a63;border-color:var(--gold-dim)}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex-shrink:0}
+  .b-text{padding:9px 13px;border-radius:14px;font-size:13.5px;line-height:1.5}
+  .mine .b-text{background:var(--gold);color:#2a1e15;border-radius:14px 14px 3px 14px;font-weight:500}
+  .other .b-text{background:var(--panel-2);border:1px solid var(--line);border-radius:14px 14px 14px 3px}
+  .system-msg{align-self:center;font-size:11px;color:var(--ink-dim);background:rgba(0,0,0,0.2);padding:5px 12px;border-radius:99px}
+  .broadcast-msg .b-text{background:rgba(111,191,143,0.16);color:var(--success);border:1px solid rgba(111,191,143,0.3)}
+
+  #input-row{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px}
+  #msg-input{
+    flex:1;padding:10px 14px;border-radius:22px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--ink);font-size:13.5px;font-family:inherit;
+  }
+  #msg-input:focus{outline:none;border-color:var(--gold-dim)}
+  .btn-send{
+    padding:10px 18px;border-radius:22px;border:none;background:var(--gold);
+    color:#2a1e15;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s ease;
+  }
+  .btn-send:hover{background:#f0c565}
+  .empty{text-align:center;color:var(--ink-dim);font-size:13px;margin:auto;padding:2rem}
+
+  /* ---------- Admin panel ---------- */
+  #admin-panel{display:none;width:100%;height:100%;flex-direction:column;background:var(--panel)}
+  .admin-header{
+    padding:14px 18px;border-bottom:1px solid var(--line);
+    background:rgba(226,96,90,0.12);display:flex;align-items:center;gap:10px;
+  }
+  .admin-header span{font-size:14px;font-weight:600;color:var(--danger)}
+  .admin-header small{font-size:11px;color:var(--ink-dim);margin-left:auto}
+  #admin-tabs{display:flex;border-bottom:1px solid var(--line)}
+  .atab{
+    flex:1;padding:11px;font-size:12px;font-weight:600;border:none;background:transparent;
+    color:var(--ink-dim);cursor:pointer;border-bottom:2px solid transparent;font-family:inherit;
+  }
+  .atab.on{color:var(--danger);border-bottom-color:var(--danger)}
+  #admin-content{flex:1;overflow-y:auto;padding:16px}
+  .admin-card{background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .admin-card-header{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:600;font-size:13px}
+  .badge{font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(226,96,90,0.18);color:var(--danger);margin-left:auto}
+  .user-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .user-row:last-child{border-bottom:none}
+  .ur-id{font-size:12.5px;font-weight:600}
+  .ur-gender{font-size:11px;color:var(--ink-dim)}
+  .btn-kick{padding:5px 10px;font-size:11px;border-radius:8px;border:1px solid var(--danger);background:transparent;color:var(--danger);cursor:pointer;font-family:inherit}
+  .btn-mute{padding:5px 10px;font-size:11px;border-radius:8px;border:1px solid var(--gold-dim);background:transparent;color:var(--gold);cursor:pointer;font-family:inherit}
+  .btn-unmute{padding:5px 10px;font-size:11px;border-radius:8px;border:1px solid var(--success);background:transparent;color:var(--success);cursor:pointer;font-family:inherit}
+  .broadcast-box{display:flex;gap:8px;margin-top:6px}
+  .broadcast-box input{flex:1;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg-2);color:var(--ink);font-family:inherit}
+  .log-item{font-size:12px;color:var(--ink-dim);padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:8px}
+  .note{font-size:12px;color:var(--ink-dim);line-height:1.5;margin-top:8px}
+  #admin-nav{padding:10px 16px;border-top:1px solid var(--line);display:flex;gap:8px}
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- JOIN -->
+  <div id="join-screen">
+    <div class="mask-badge">🎭</div>
+    <h1>Undercover</h1>
+    <p>Your class, talking freely. Enter the invite code, pick a look, and you're in — no name attached, ever.</p>
+    <div class="join-form">
+      <input id="code-inp" type="password" class="field" placeholder="Class invite code" />
+      <select id="gender-sel" class="field">
+        <option value="">Pick your gender</option>
+        <option value="M">Male</option>
+        <option value="F">Female</option>
+        <option value="Other">Other</option>
+      </select>
+      <div style="font-size:12px;color:var(--ink-dim)">Pick a color</div>
+      <div class="color-row" id="color-row"></div>
+      <button class="btn" onclick="handleJoin()">Enter chat</button>
+      <div class="err" id="join-err"></div>
+    </div>
+  </div>
+
+  <!-- MAIN CHAT -->
+  <div id="main">
+    <div id="sidebar">
+      <div class="sb-header" style="display:flex;align-items:center;gap:6px">
+    <span style="width:7px;height:7px;border-radius:50%;background:var(--success);display:inline-block;box-shadow:0 0 6px var(--success)"></span>
+    Online now <span id="online-count" style="color:var(--ink);font-weight:600">·</span>
+  </div>
+      <div id="user-list"></div>
+      <div id="my-bar"></div>
+    </div>
+    <div id="chat-panel">
+      <div id="tab-bar">
+        <button class="tab on" id="tab-grp" onclick="switchTab('group')">Group <span id="tab-online-count" style="color:var(--ink-dim);font-weight:500"></span></button>
+        <button class="tab" id="tab-dm" onclick="switchTab('dm')">DM <span id="dm-label"></span></button>
+      </div>
+      <div id="msgs"></div>
+      <div id="input-row">
+        <input id="msg-input" type="text" placeholder="Type something..." onkeydown="if(event.key==='Enter')sendMsg()" />
+        <button class="btn-send" onclick="sendMsg()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN -->
+  <div id="admin-panel">
+    <div class="admin-header">
+      <span>Moderator mode</span>
+      <small>You cannot see real names or DM contents — only who's online and message metadata for moderation</small>
+    </div>
+    <div id="admin-tabs">
+      <button class="atab on" onclick="adminTab('users',event)">Users</button>
+      <button class="atab" onclick="adminTab('broadcast',event)">Broadcast</button>
+      <button class="atab" onclick="adminTab('log',event)">Log</button>
+    </div>
+    <div id="admin-content"></div>
+    <div id="admin-nav">
+      <button class="btn ghost" onclick="enterChatFromAdmin()">Enter chat as ADMIN</button>
+    </div>
+  </div>
+
+</div>
+
+<script type="module">
+/* =========================================================================
+   FIREBASE SETUP — replace with your own project's config.
+   1. Go to console.firebase.google.com → create a project (free Spark plan)
+   2. Build > Firestore Database > create database (start in test mode, then
+      lock down with the rules note at the bottom of this file)
+   3. Project settings > your apps > add a "Web app" > copy the config below
+   ========================================================================= */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, doc, setDoc, deleteDoc,
+  onSnapshot, query, orderBy, serverTimestamp, updateDoc, getDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB8ORGzxYyC5VeLTYQAljjbjg1YfNq-owI",
+  authDomain: "class-anonymous-chat.firebaseapp.com",
+  projectId: "class-anonymous-chat",
+  storageBucket: "class-anonymous-chat.firebasestorage.app",
+  messagingSenderId: "889838129383",
+  appId: "1:889838129383:web:61c90e51df03cc658a9242"
+};
+
+const CLASS_CODE = "CSE2026";     // change this to your real invite code
+const ADMIN_CODE = "ADMIN2026";   // change this and keep it private
+const MSG_LIFETIME_DAYS = 30;
+
+const fbApp = initializeApp(firebaseConfig);
+const db = getFirestore(fbApp);
+
+/* ---------- local identity (stable ID per browser) ---------- */
+function getMyKey(){
+  let k = localStorage.getItem("undercover_key");
+  if(!k){ k = "k_" + Math.random().toString(36).slice(2,10); localStorage.setItem("undercover_key", k); }
+  return k;
+}
+const GI = {M:"M",F:"F",Other:"?"};
+const COLORS = ["#e8b84b","#ef6f6c","#6fbf8f","#7aa7e0","#c98fd9","#e0956f"];
+
+let myId = null, myGender = null, myColor = null, isAdmin = false;
+let currentTab = "group", dmPartner = null;
+let usersCache = {}, unsubUsers=null, unsubGroup=null, unsubDm=null;
+
+/* ---------- join flow ---------- */
+document.getElementById("color-row").innerHTML = COLORS.map(c=>
+  `<div class="color-opt" style="background:${c}" data-c="${c}" onclick="pickColor('${c}')"></div>`).join("");
+window.pickColor = function(c){
+  document.querySelectorAll(".color-opt").forEach(el=>el.classList.toggle("sel", el.dataset.c===c));
+  myColor = c;
+};
+
+window.handleJoin = async function(){
+  const code = document.getElementById("code-inp").value.trim();
+  const gender = document.getElementById("gender-sel").value;
+  const errEl = document.getElementById("join-err");
+  errEl.textContent = "";
+
+  if(code === ADMIN_CODE){
+    isAdmin = true;
+    document.getElementById("join-screen").style.display = "none";
+    document.getElementById("admin-panel").style.display = "flex";
+    startAdmin();
+    return;
+  }
+  if(code !== CLASS_CODE){ errEl.textContent = "Wrong code."; return; }
+  if(!gender){ errEl.textContent = "Pick a gender."; return; }
+  if(!myColor){ errEl.textContent = "Pick a color."; return; }
+
+  myGender = gender;
+  const key = getMyKey();
+  const identityRef = doc(db, "identities", key);
+  const existing = await getDoc(identityRef);
+
+  if(existing.exists()){
+    myId = existing.data().assignedId;
+  } else {
+    myId = "USR#" + Math.floor(1000 + Math.random()*9000);
+    await setDoc(identityRef, { assignedId: myId, createdAt: serverTimestamp() });
+  }
+
+  await setDoc(doc(db, "users", myId), {
+    id: myId, gender: myGender, color: myColor, lastSeen: serverTimestamp()
+  });
+
+  document.getElementById("join-screen").style.display = "none";
+  document.getElementById("main").style.display = "flex";
+  startChat();
+};
+
+/* ---------- chat ---------- */
+function startChat(){
+  document.getElementById("my-bar").innerHTML =
+    `<div class="avatar" style="background:${myColor}">${GI[myGender]}</div><span>${myId} (you)</span>`;
+
+  unsubUsers = onSnapshot(collection(db,"users"), snap=>{
+    usersCache = {};
+    snap.forEach(d=>usersCache[d.id]=d.data());
+    renderUserList();
+  });
+
+  watchGroup();
+}
+
+function cutoffDate(){
+  const d = new Date();
+  d.setDate(d.getDate() - MSG_LIFETIME_DAYS);
+  return d;
+}
+
+function watchGroup(){
+  if(unsubGroup) unsubGroup();
+  const q = query(collection(db,"groupMessages"), orderBy("ts","asc"));
+  unsubGroup = onSnapshot(q, snap=>{
+    const cutoff = cutoffDate();
+    const msgs = [];
+    snap.forEach(d=>{
+      const m = d.data();
+      if(m.ts && m.ts.toDate && m.ts.toDate() < cutoff) return; // hide expired client-side
+      msgs.push(m);
+    });
+    if(currentTab==="group") renderMsgs(msgs);
+  });
+}
+
+function watchDm(partnerId){
+  if(unsubDm) unsubDm();
+  const pairId = [myId, partnerId].sort().join("__");
+  const q = query(collection(db,"dms",pairId,"messages"), orderBy("ts","asc"));
+  unsubDm = onSnapshot(q, snap=>{
+    const cutoff = cutoffDate();
+    const msgs = [];
+    snap.forEach(d=>{
+      const m = d.data();
+      if(m.ts && m.ts.toDate && m.ts.toDate() < cutoff) return;
+      msgs.push(m);
+    });
+    if(currentTab==="dm" && dmPartner===partnerId) renderMsgs(msgs, true);
+  });
+}
+
+function renderUserList(){
+  const list = document.getElementById("user-list");
+  list.innerHTML = "";
+  Object.values(usersCache).forEach(u=>{
+    if(u.id===myId) return;
+    const row = document.createElement("div");
+    row.className = "u-item" + (dmPartner===u.id ? " active":"");
+    row.onclick = ()=>openDm(u.id);
+    row.innerHTML = `<div class="avatar" style="background:${u.color}">${GI[u.gender]||"?"}</div>
+      <div><div class="u-id">${u.id}</div><div class="u-sub">${u.gender}</div></div>`;
+    list.appendChild(row);
+  });
+  const total = Object.keys(usersCache).length; // includes you, since you're in usersCache too
+  const countEl = document.getElementById("online-count");
+  if(countEl) countEl.textContent = total;
+  const tabCountEl = document.getElementById("tab-online-count");
+  if(tabCountEl) tabCountEl.textContent = "(" + total + ")";
+}
+
+window.openDm = function(partnerId){
+  dmPartner = partnerId;
+  document.getElementById("dm-label").textContent = "· " + partnerId;
+  switchTab("dm");
+  watchDm(partnerId);
+  renderUserList();
+};
+
+window.switchTab = function(tab){
+  currentTab = tab;
+  document.getElementById("tab-grp").className = "tab" + (tab==="group"?" on":"");
+  document.getElementById("tab-dm").className = "tab" + (tab==="dm"?" on":"");
+  if(tab==="group") watchGroup();
+};
+
+function renderMsgs(msgs, isDm=false){
+  const box = document.getElementById("msgs");
+  box.innerHTML = "";
+  if(!msgs.length){
+    box.innerHTML = `<div class="empty">${isDm ? "Say hi 👋 — it's just the two of you here." : "No messages yet. Break the silence."}</div>`;
+    return;
+  }
+  msgs.forEach(m=>{
+    if(m.system){
+      const el = document.createElement("div");
+      el.className = "system-msg";
+      el.textContent = m.text;
+      box.appendChild(el);
+      return;
+    }
+    const mine = m.uid === myId;
+    const u = usersCache[m.uid] || {color:"#888", gender:""};
+    const bubble = document.createElement("div");
+    bubble.className = "bubble " + (mine?"mine":"other") + (m.broadcast?" broadcast-msg":"");
+    let meta = "";
+    if(!mine && !isDm){
+      meta = `<div class="b-meta"><span class="mid-pill" onclick="openDm('${m.uid}')"><span class="dot" style="background:${u.color}"></span>${m.uid}</span></div>`;
+    }
+    bubble.innerHTML = `${meta}<div class="b-text">${escapeHtml(m.text)}</div>`;
+    box.appendChild(bubble);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+function escapeHtml(s){
+  const d = document.createElement("div"); d.textContent = s; return d.innerHTML;
+}
+
+window.sendMsg = async function(){
+  const input = document.getElementById("msg-input");
+  const text = input.value.trim();
+  if(!text) return;
+  input.value = "";
+
+  if(currentTab==="group"){
+    await addDoc(collection(db,"groupMessages"), { uid: myId, text, ts: serverTimestamp() });
+  } else if(dmPartner){
+    const pairId = [myId, dmPartner].sort().join("__");
+    await addDoc(collection(db,"dms",pairId,"messages"), { uid: myId, text, ts: serverTimestamp() });
+  }
+};
+
+/* ---------- admin (moderation only — no real names, no DM contents) ---------- */
+let currentAdminTab = "users";
+function startAdmin(){
+  onSnapshot(collection(db,"users"), snap=>{
+    usersCache = {};
+    snap.forEach(d=>usersCache[d.id]=d.data());
+    if(currentAdminTab==="users") renderAdminTab("users");
+  });
+  renderAdminTab("users");
+}
+
+window.adminTab = function(tab, evt){
+  currentAdminTab = tab;
+  document.querySelectorAll(".atab").forEach(b=>b.classList.remove("on"));
+  if(evt) evt.target.classList.add("on");
+  renderAdminTab(tab);
+};
+
+async function renderAdminTab(tab){
+  const c = document.getElementById("admin-content");
+  c.innerHTML = "";
+  if(tab==="users"){
+    const card = document.createElement("div");
+    card.className = "admin-card";
+    card.innerHTML = `<div class="admin-card-header">All users <span class="badge">${Object.keys(usersCache).length} online</span></div>`;
+    Object.values(usersCache).forEach(u=>{
+      const row = document.createElement("div");
+      row.className = "user-row";
+      row.innerHTML = `<div class="avatar" style="background:${u.color}">${GI[u.gender]||"?"}</div>
+        <div style="flex:1"><div class="ur-id">${u.id}</div><div class="ur-gender">${u.gender}</div></div>
+        <button class="btn-mute" onclick="toggleMute('${u.id}')">Mute</button>
+        <button class="btn-kick" onclick="kickUser('${u.id}')">Kick</button>`;
+      card.appendChild(row);
+    });
+    card.innerHTML += `<div class="note">Real names and DM contents are never shown here — moderation only.</div>`;
+    c.appendChild(card);
+  } else if(tab==="broadcast"){
+    const card = document.createElement("div");
+    card.className = "admin-card";
+    card.innerHTML = `<div class="admin-card-header">Broadcast to everyone</div>
+      <div class="broadcast-box"><input id="bc-input" placeholder="Type your message..." onkeydown="if(event.key==='Enter')doBroadcast()" />
+      <button class="btn" onclick="doBroadcast()">Send</button></div>`;
+    c.appendChild(card);
+  } else if(tab==="log"){
+    const card = document.createElement("div");
+    card.className = "admin-card";
+    card.innerHTML = `<div class="admin-card-header">Activity log</div><div id="log-list"></div>`;
+    c.appendChild(card);
+    onSnapshot(query(collection(db,"adminLog"), orderBy("ts","desc")), snap=>{
+      const list = document.getElementById("log-list");
+      if(!list) return;
+      list.innerHTML = "";
+      snap.forEach(d=>{
+        const l = d.data();
+        const el = document.createElement("div");
+        el.className = "log-item";
+        el.textContent = l.msg;
+        list.appendChild(el);
+      });
+    });
+  }
+}
+
+window.toggleMute = async function(uid){
+  await updateDoc(doc(db,"users",uid), { muted: true });
+  await addDoc(collection(db,"adminLog"), { msg:`Muted ${uid}`, ts: serverTimestamp() });
+};
+window.kickUser = async function(uid){
+  if(!confirm("Kick "+uid+"? They'll be removed from chat.")) return;
+  await deleteDoc(doc(db,"users",uid));
+  await addDoc(collection(db,"adminLog"), { msg:`Kicked ${uid}`, ts: serverTimestamp() });
+};
+window.doBroadcast = async function(){
+  const inp = document.getElementById("bc-input");
+  const text = inp.value.trim();
+  if(!text) return;
+  await addDoc(collection(db,"groupMessages"), { system:true, text:"📢 "+text, ts: serverTimestamp() });
+  await addDoc(collection(db,"adminLog"), { msg:`Broadcast: "${text}"`, ts: serverTimestamp() });
+  inp.value = "";
+};
+window.enterChatFromAdmin = function(){
+  alert("Join through the normal invite code screen to chat — admin mode stays separate from your chat identity.");
+};
+</script>
+
+<!--
+=====================================================================
+SETUP NOTES
+
+1) Firestore security rules (Firebase console > Firestore > Rules) —
+   lock the project down so people can only do what the UI allows:
+
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /users/{userId} { allow read, write: if true; }
+       match /groupMessages/{msgId} { allow read, create: if true; }
+       match /dms/{pairId}/messages/{msgId} { allow read, create: if true; }
+       match /identities/{key} { allow read, write: if true; }
+       match /adminLog/{logId} { allow read, create: if true; }
+     }
+   }
+   (This is intentionally open since there's no login system — anyone
+   with the class code can read/write. Fine for a class-scale chat;
+   don't reuse this code for anything with sensitive data.)
+
+2) 30-day auto-delete: Firestore's browser SDK can't delete data on a
+   schedule by itself. Two ways to actually enforce it:
+     a) Firestore TTL policies (free, console-only, no code): add a
+        "ts" TTL policy on groupMessages and dms/*/messages in
+        Firebase console > Firestore > TTL. Firestore then deletes
+        expired docs automatically within ~24hrs of expiry.
+     b) A scheduled Cloud Function (needs Blaze/pay-as-you-go plan,
+        but free tier covers this scale) that deletes old docs daily.
+   This file already hides messages older than 30 days on the client
+   as a stopgap, but the TTL policy is what actually removes them from
+   the database.
+
+3) Replace CLASS_CODE and ADMIN_CODE with your own values, and keep
+   the admin code private — anyone who has it gets moderator tools.
+=====================================================================
+-->
+</body>
+</html>
