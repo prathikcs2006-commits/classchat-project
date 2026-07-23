@@ -32,6 +32,7 @@
     align-items:center;
     justify-content:center;
     min-height:100vh;
+    min-height:100dvh;
     padding:20px;
   }
   h1,h2,.display{font-family:'Fraunces',serif}
@@ -47,6 +48,48 @@
     display:flex;
     box-shadow: 0 30px 80px rgba(0,0,0,0.45);
     position:relative;
+  }
+
+  /* ---------- Mobile layout ---------- */
+  .menu-btn{
+    display:none;
+    background:transparent;border:none;color:var(--ink);
+    font-size:18px;cursor:pointer;padding:6px 10px;line-height:1;
+  }
+  #sidebar-overlay{display:none}
+
+  @media (max-width: 720px){
+    body{padding:0}
+    #app{
+      width:100vw;max-width:100vw;
+      height:100vh;height:100dvh;
+      border-radius:0;border:none;box-shadow:none;
+    }
+    #join-screen{padding:2rem 1.25rem}
+
+    #main{position:relative;overflow:hidden}
+    #sidebar{
+      position:absolute;top:0;left:0;bottom:0;
+      width:78vw;max-width:300px;
+      z-index:20;
+      background:var(--panel);
+      transform:translateX(-100%);
+      transition:transform .22s ease;
+      box-shadow:10px 0 30px rgba(0,0,0,0.4);
+    }
+    #sidebar.open{transform:translateX(0)}
+    #sidebar-overlay{
+      display:none;
+      position:absolute;inset:0;z-index:15;
+      background:rgba(0,0,0,0.5);
+    }
+    #sidebar-overlay.show{display:block}
+    .menu-btn{display:inline-flex;align-items:center}
+    #chat-panel{width:100%}
+    .bubble{max-width:85%}
+    #tab-bar{align-items:center}
+    #admin-content{padding:12px}
+    .admin-header small{display:none}
   }
 
   /* ---------- Join screen ---------- */
@@ -226,6 +269,7 @@
 
   <!-- MAIN CHAT -->
   <div id="main">
+    <div id="sidebar-overlay" onclick="closeSidebar()"></div>
     <div id="sidebar">
       <div class="sb-header" style="display:flex;align-items:center;gap:6px">
     <span style="width:7px;height:7px;border-radius:50%;background:var(--success);display:inline-block;box-shadow:0 0 6px var(--success)"></span>
@@ -236,6 +280,7 @@
     </div>
     <div id="chat-panel">
       <div id="tab-bar">
+        <button class="menu-btn" onclick="toggleSidebar()">☰</button>
         <button class="tab on" id="tab-grp" onclick="switchTab('group')">Group <span id="tab-online-count" style="color:var(--ink-dim);font-weight:500"></span></button>
         <button class="tab" id="tab-dm" onclick="switchTab('dm')">DM <span id="dm-label"></span></button>
       </div>
@@ -431,6 +476,16 @@ window.openDm = function(partnerId){
   switchTab("dm");
   watchDm(partnerId);
   renderUserList();
+  closeSidebar();
+};
+
+window.toggleSidebar = function(){
+  document.getElementById("sidebar").classList.toggle("open");
+  document.getElementById("sidebar-overlay").classList.toggle("show");
+};
+window.closeSidebar = function(){
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("sidebar-overlay").classList.remove("show");
 };
 
 window.switchTab = function(tab){
