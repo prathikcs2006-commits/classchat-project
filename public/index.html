@@ -363,6 +363,7 @@ window.pickColor = function(c){
 };
 
 window.handleJoin = async function(){
+  requestNotifyPermission();
   const code = document.getElementById("code-inp").value.trim();
   const gender = document.getElementById("gender-sel").value;
   const errEl = document.getElementById("join-err");
@@ -420,9 +421,57 @@ function cutoffDate(){
   return d;
 }
 
+/* ---------- notifications ---------- */
+const baseTitle = document.title;
+let unreadCount = 0;
+
+document.addEventListener("visibilitychange", ()=>{
+  if(!document.hidden){
+    unreadCount = 0;
+    document.title = baseTitle;
+  }
+});
+
+function requestNotifyPermission(){
+  if("Notification" in window && Notification.permission === "default"){
+    Notification.requestPermission();
+  }
+}
+
+function playPing(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.15, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    o.start();
+    o.stop(ctx.currentTime + 0.3);
+  }catch(e){}
+}
+
+function notifyNewMessage(m, isDm){
+  if(m.system) return; // don't notify for broadcast/system lines
+  playPing();
+  if(!document.hidden) return; // only badge/popup when tab isn't focused
+
+  unreadCount++;
+  document.title = `(${unreadCount}) ${baseTitle}`;
+
+  if("Notification" in window && Notification.permission === "granted"){
+    const title = isDm ? `New DM from ${m.uid}` : `${m.uid} in Group`;
+    const body = m.text.length > 60 ? m.text.slice(0, 60) + "…" : m.text;
+    const n = new Notification(title, { body });
+    n.onclick = ()=>{ window.focus(); n.close(); };
+  }
+}
+
 function watchGroup(){
   if(unsubGroup) unsubGroup();
   const q = query(collection(db,"groupMessages"), orderBy("ts","asc"));
+  let firstLoad = true;
   unsubGroup = onSnapshot(q, snap=>{
     const cutoff = cutoffDate();
     const msgs = [];
@@ -432,6 +481,16 @@ function watchGroup(){
       msgs.push(m);
     });
     if(currentTab==="group") renderMsgs(msgs);
+
+    if(!firstLoad){
+      snap.docChanges().forEach(change=>{
+        if(change.type === "added"){
+          const m = change.doc.data();
+          if(m.uid !== myId) notifyNewMessage(m, false);
+        }
+      });
+    }
+    firstLoad = false;
   });
 }
 
@@ -439,6 +498,7 @@ function watchDm(partnerId){
   if(unsubDm) unsubDm();
   const pairId = [myId, partnerId].sort().join("__");
   const q = query(collection(db,"dms",pairId,"messages"), orderBy("ts","asc"));
+  let firstLoad = true;
   unsubDm = onSnapshot(q, snap=>{
     const cutoff = cutoffDate();
     const msgs = [];
@@ -448,6 +508,16 @@ function watchDm(partnerId){
       msgs.push(m);
     });
     if(currentTab==="dm" && dmPartner===partnerId) renderMsgs(msgs, true);
+
+    if(!firstLoad){
+      snap.docChanges().forEach(change=>{
+        if(change.type === "added"){
+          const m = change.doc.data();
+          if(m.uid !== myId) notifyNewMessage(m, true);
+        }
+      });
+    }
+    firstLoad = false;
   });
 }
 
